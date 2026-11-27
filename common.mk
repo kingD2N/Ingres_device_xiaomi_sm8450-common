@@ -418,7 +418,12 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     vendor.lineage.touch-service.xiaomi
 
+# High touch polling rate (bump_sample_rate: 1 = 480 Hz, 0 = 240 Hz). Bila Ingres Parts terpasang
+# (INGRES_ADDONS_PARTS := true di device.mk), Ingres Parts yang mengaturnya (semua aplikasi / hanya
+# game), jadi fitur HAL ini tidak didaftarkan dan sakelarnya hilang dari Setelan > Layar.
+ifneq ($(INGRES_ADDONS_PARTS),true)
 $(call soong_config_set, XIAOMI_TOUCH, HIGH_TOUCH_POLLING_PATH, /sys/devices/virtual/touch/touch_dev/bump_sample_rate)
+endif
 
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.touchscreen.multitouch.jazzhand.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.touchscreen.multitouch.jazzhand.xml
