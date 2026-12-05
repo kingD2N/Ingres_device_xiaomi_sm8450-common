@@ -14,8 +14,8 @@ binder_call(hal_camera_default, platform_app_36)
 allow platform_app_36 vendor_hal_camerapostproc_xiaomi_hwservice:hwservice_manager find;
 
 allow platform_app_36 adsprpcd_file:dir { getattr open read search };
-allow platform_app_36 vendor_xdsp_device:chr_file { ioctl open read write };
-allow platform_app_36 vendor_qdsp_device:chr_file { ioctl open read write };
+# Kernel 6.6 (sepolicy vendor KP.4.0): aplikasi tidak boleh menulis vendor_xdsp/qdsp_device
+# (neverallow di sepolicy_vndr), akses DSP langsung dibuang.
 
 allow platform_app_36 vendor_camera_data_file:dir { append map r_dir_perms write };
 allow platform_app_36 vendor_camera_data_file:file { getattr open read };
