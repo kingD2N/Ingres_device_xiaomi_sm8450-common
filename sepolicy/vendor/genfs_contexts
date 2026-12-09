@@ -13,6 +13,7 @@ genfscon sysfs /devices/platform/soc/soc:qcom,dsi-display-secondary/dynamic_fps 
 genfscon sysfs /devices/platform/soc/soc:qcom,dsi-display-secondary/fod_ui u:object_r:vendor_sysfs_displayfeature:s0
 genfscon sysfs /devices/platform/soc/soc:qcom,dsi-display-secondary/local_hbm u:object_r:vendor_sysfs_displayfeature:s0
 genfscon sysfs /devices/platform/soc/soc:qcom,dsi-display-secondary/panel_power_state u:object_r:vendor_sysfs_displayfeature:s0
+genfscon sysfs /devices/virtual/mi_display/disp_feature/disp-DSI-0/disp_param u:object_r:vendor_sysfs_displayfeature:s0
 
 # Fingerprint
 genfscon sysfs /devices/platform/soc/soc:fingerprint_fpc u:object_r:vendor_sysfs_fingerprint:s0
