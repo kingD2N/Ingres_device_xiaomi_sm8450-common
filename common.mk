@@ -515,3 +515,8 @@ PRODUCT_PACKAGES += \
 TARGET_INCLUDES_DolbyVision := true
 PRODUCT_PACKAGES += \
     LunarisDolby
+
+# Bawaan DAX (1) mengunci DAP dalam bypass saat volume sangat kecil, sehingga profil
+# Dolby tidak berpengaruh dan suara terasa mengecil sampai reboot.
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.vendor.dolby.dap_bypassed_on_tiny_volume=0
