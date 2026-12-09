@@ -31,20 +31,12 @@
 #=============================================================================
 
 function configure_zram_parameters() {
-	MemTotalStr=`cat /proc/meminfo | grep MemTotal`
-	MemTotal=${MemTotalStr:16:8}
-
-	low_ram=`getprop ro.config.low_ram`
-
-	# ingres: zram 12 GB (12288 MB) for every RAM variant, instead of the
-	# QTI default of 50% of RAM capped at 4 GB.
-	# And enable lz4 zram compression for Go targets.
-
-	# use MB avoid 32 bit overflow
+	# ingres (zram12_io_ingres): 12 GB (12288 MB) zram with lz4 for every RAM
+	# variant, instead of the QTI default of 50% of RAM capped at 4 GB.
 	diskSizeUnit=M
 	zRamSizeMB=12288
 
-	if [ "$low_ram" == "true" ]; then
+	if grep -qw lz4 /sys/block/zram0/comp_algorithm 2>/dev/null; then
 		echo lz4 > /sys/block/zram0/comp_algorithm
 	fi
 
@@ -98,6 +90,48 @@ function configure_read_ahead_kb_values() {
 	done
 }
 
+# ingres (zram12_io_ingres): block queue tunables, plus ADIOS tunables on
+# kernels that offer ADIOS. Only storage and zram queues are touched; CPU,
+# GPU and display settings stay with Ingres Parts and the display HAL.
+function configure_ingres_io() {
+	for q in /sys/block/sd*/queue /sys/block/dm-*/queue /sys/block/mmcblk*/queue /sys/block/zram*/queue; do
+		[ -d "$q" ] || continue
+
+		has_adios=0
+		if [ -f "$q/scheduler" ] && grep -qw adios "$q/scheduler" 2>/dev/null; then
+			echo adios > "$q/scheduler" 2>/dev/null && has_adios=1
+		fi
+
+		[ -f "$q/add_random" ] && echo 0 > "$q/add_random" 2>/dev/null
+		[ -f "$q/iostats" ] && echo 0 > "$q/iostats" 2>/dev/null
+		[ -f "$q/nomerges" ] && echo 0 > "$q/nomerges" 2>/dev/null
+		[ -f "$q/nr_requests" ] && echo 62 > "$q/nr_requests" 2>/dev/null
+		[ -f "$q/read_ahead_kb" ] && echo 256 > "$q/read_ahead_kb" 2>/dev/null
+		[ -f "$q/rotational" ] && echo 0 > "$q/rotational" 2>/dev/null
+		[ -f "$q/rq_affinity" ] && echo 1 > "$q/rq_affinity" 2>/dev/null
+
+		[ $has_adios -eq 1 ] && [ -d "$q/iosched" ] || continue
+		i="$q/iosched"
+		[ -f "$i/batch_limit_read" ] && echo 36 > "$i/batch_limit_read" 2>/dev/null
+		[ -f "$i/batch_limit_write" ] && echo 72 > "$i/batch_limit_write" 2>/dev/null
+		[ -f "$i/batch_limit_discard" ] && echo 1 > "$i/batch_limit_discard" 2>/dev/null
+		[ -f "$i/batch_order" ] && echo 0 > "$i/batch_order" 2>/dev/null
+		[ -f "$i/bq_refill_below_ratio" ] && echo 20 > "$i/bq_refill_below_ratio" 2>/dev/null
+		[ -f "$i/compliance_flags" ] && echo 0 > "$i/compliance_flags" 2>/dev/null
+		[ -f "$i/global_latency_window" ] && echo 16000000 > "$i/global_latency_window" 2>/dev/null
+		[ -f "$i/lat_model_latency_limit" ] && echo 500000000 > "$i/lat_model_latency_limit" 2>/dev/null
+		[ -f "$i/lat_target_read" ] && echo 2000000 > "$i/lat_target_read" 2>/dev/null
+		[ -f "$i/lat_target_write" ] && echo 2000000000 > "$i/lat_target_write" 2>/dev/null
+		[ -f "$i/lat_target_discard" ] && echo 8000000000 > "$i/lat_target_discard" 2>/dev/null
+		[ -f "$i/read_priority" ] && echo 8 > "$i/read_priority" 2>/dev/null
+		[ -f "$i/shrink_at_gbytes" ] && echo 50 > "$i/shrink_at_gbytes" 2>/dev/null
+		# Warm-start the learned latency model ("base_ns slope_ns_per_KiB").
+		[ -f "$i/lat_model_read" ] && echo "5180254 8088" > "$i/lat_model_read" 2>/dev/null
+		[ -f "$i/lat_model_write" ] && echo "2994406 16749" > "$i/lat_model_write" 2>/dev/null
+		[ -f "$i/lat_model_discard" ] && echo "2562985 791" > "$i/lat_model_discard" 2>/dev/null
+	done
+}
+
 function configure_memory_parameters() {
 	# Set Memory parameters.
 	#
@@ -120,6 +154,7 @@ function configure_memory_parameters() {
 
 	configure_zram_parameters
 	configure_read_ahead_kb_values
+	configure_ingres_io
 	echo 100 > /proc/sys/vm/swappiness
 
 	# Disable periodic kcompactd wakeups. We do not use THP, so having many
